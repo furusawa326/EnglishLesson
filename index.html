@@ -412,10 +412,15 @@
                 <div class="space-y-3">
                     <textarea id="dict-words-input" rows="4" placeholder="consensus&#10;feasible&#10;allocate&#10;mitigate" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-sm font-mono outline-none focus:ring-2 focus:ring-brand-500"></textarea>
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span id="dict-status-text" class="text-xs text-slate-500 dark:text-slate-400">※ 日本語訳は登録後に一覧の「編集」ボタンから追記できます</span>
-                        <button type="button" id="dict-fetch-btn" onclick="fetchWordsFromDictionary()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-2">
-                            <i class="fa-solid fa-cloud-arrow-down"></i> 自動取得して追加
-                        </button>
+                        <span id="dict-status-text" class="text-xs text-slate-500 dark:text-slate-400">※ 辞書API取得時に日本語訳と例文訳も自動で翻訳します</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="bulk-translate-btn" onclick="translateMissingWords()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-2">
+                                <i class="fa-solid fa-language"></i> 未翻訳を一括翻訳
+                            </button>
+                            <button type="button" id="dict-fetch-btn" onclick="fetchWordsFromDictionary()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-2">
+                                <i class="fa-solid fa-cloud-arrow-down"></i> 自動取得して追加
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1441,6 +1446,76 @@
             });
         }
 
+        async function translateEnToJa(text) {
+            if (!text || !text.trim()) return '';
+            try {
+                const res = await fetch(
+                    `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 400))}&langpair=en|ja`
+                );
+                if (!res.ok) return '';
+                const json = await res.json();
+                return (json.responseData?.translatedText || '').trim();
+            } catch {
+                return '';
+            }
+        }
+
+        async function translateMissingWords() {
+            const btn = document.getElementById('bulk-translate-btn');
+            const statusEl = document.getElementById('dict-status-text');
+
+            const isMissingMeaning = (m) => {
+                const t = (m || '').trim();
+                return !t || t === '（日本語訳を編集で入力）' || t === '（日本語訳を入力）' || t === '（要補完）' || t === '（未入力）';
+            };
+
+            const targets = appState.words.filter(w =>
+                isMissingMeaning(w.meaning) || (w.exampleEn && !(w.exampleJa || '').trim())
+            );
+
+            if (targets.length === 0) {
+                showToast('未翻訳の単語はありません。', 'info');
+                return;
+            }
+
+            btn.disabled = true;
+            let updated = 0;
+
+            for (let i = 0; i < targets.length; i++) {
+                const w = targets[i];
+                statusEl.textContent = `一括翻訳中 (${i + 1} / ${targets.length}): ${w.word} ...`;
+                let changed = false;
+
+                if (isMissingMeaning(w.meaning)) {
+                    const ja = await translateEnToJa(w.word);
+                    if (ja) {
+                        w.meaning = ja;
+                        changed = true;
+                    }
+                }
+                if (w.exampleEn && !(w.exampleJa || '').trim()) {
+                    const exJa = await translateEnToJa(w.exampleEn);
+                    if (exJa) {
+                        w.exampleJa = exJa;
+                        changed = true;
+                    }
+                }
+
+                if (changed) updated++;
+                // APIの連続アクセス制限を避けるため少し待機
+                await new Promise(r => setTimeout(r, 250));
+            }
+
+            saveState();
+            renderWordList();
+            buildStudyQueue(false);
+            updateDashboard();
+
+            btn.disabled = false;
+            statusEl.textContent = `一括翻訳完了: ${updated}語を更新しました`;
+            showToast(`${updated}語の日本語訳を自動翻訳しました！`, updated > 0 ? 'success' : 'info');
+        }
+
         async function fetchWordsFromDictionary() {
             const inputEl = document.getElementById('dict-words-input');
             const btn = document.getElementById('dict-fetch-btn');
@@ -1482,15 +1557,21 @@
                     const defObj = (meaningObj.definitions || [])[0] || {};
                     const exampleObj = (meaningObj.definitions || []).find(d => d.example) || defObj;
 
+                    const exampleEn = exampleObj.example || '';
+                    const [meaningJa, exampleJa] = await Promise.all([
+                        translateEnToJa(entry.word || word),
+                        translateEnToJa(exampleEn)
+                    ]);
+
                     appState.words.unshift(createSRSWord({
                         id: `dict_${Date.now()}_${i}`,
                         word: entry.word || word,
                         pos: meaningObj.partOfSpeech || 'verb',
                         phonetic,
-                        meaning: '（日本語訳を編集で入力）',
+                        meaning: meaningJa || '（日本語訳を編集で入力）',
                         explanation: defObj.definition || '',
-                        exampleEn: exampleObj.example || '',
-                        exampleJa: ''
+                        exampleEn,
+                        exampleJa
                     }));
                     added++;
                 } catch (e) {
