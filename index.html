@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="ja" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>忘却曲線 英単語マスター | Spaced Repetition English</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 3D Flip Card Utility Styles */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+        .transform-style-3d {
+            transform-style: preserve-3d;
+        }
+        .backface-hidden {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .rotate-y-180 {
+            transform: rotateY(180deg);
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.5);
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-900 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container (Replaces alert()) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header Navigation -->
+    <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Logo & Title -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-md">
+                    <i class="fa-solid fa-brain text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-tight text-slate-900 dark:text-white">忘却曲線 英単語</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">TOEIC 500-600点レベル / SRS学習</p>
+                </div>
+            </div>
+
+            <!-- Simulated Time / Debug Controls & Theme Toggle -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Virtual Clock Display -->
+                <div class="flex items-center bg-slate-100 dark:bg-slate-700/70 px-3 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-600">
+                    <i class="fa-regular fa-clock text-brand-600 dark:text-brand-400 mr-1.5"></i>
+                    <span id="virtual-date-display" class="font-medium">2026/12/08</span>
+                    <span id="time-offset-badge" class="hidden ml-1.5 px-1.5 py-0.5 bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 rounded text-[10px] font-bold">+0日</span>
+                </div>
+
+                <!-- Time Travel Buttons (Demo feature) -->
+                <div class="flex items-center gap-1" title="復習タイミングをテストするために時間を進めます">
+                    <button onclick="advanceTime(1)" class="px-2 py-1.5 text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 rounded-lg border border-indigo-200 dark:border-indigo-800 transition">
+                        +1日
+                    </button>
+                    <button onclick="advanceTime(3)" class="px-2 py-1.5 text-xs font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:hover:bg-indigo-900/60 dark:text-indigo-300 rounded-lg border border-indigo-200 dark:border-indigo-800 transition">
+                        +3日
+                    </button>
+                </div>
+
+                <!-- Dark Mode Toggle -->
+                <button id="theme-toggle" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 transition" aria-label="ダークモード切替">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="max-w-5xl mx-auto px-4 flex gap-1 sm:gap-2 overflow-x-auto">
+            <button onclick="switchTab('study')" id="tab-study" class="nav-tab active px-4 py-2.5 text-sm font-medium border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 dark:border-brand-400 whitespace-nowrap flex items-center gap-2">
+                <i class="fa-solid fa-layer-group"></i> 学習する
+                <span id="nav-due-badge" class="px-2 py-0.5 text-xs rounded-full bg-rose-500 text-white font-bold">0</span>
+            </button>
+            <button onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-tab px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap flex items-center gap-2">
+                <i class="fa-solid fa-chart-line"></i> 忘却曲線・統計
+            </button>
+            <button onclick="switchTab('words')" id="tab-words" class="nav-tab px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap flex items-center gap-2">
+                <i class="fa-solid fa-list-ul"></i> 単語帳管理
+            </button>
+        </nav>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+        <!-- ==================== TAB 1: STUDY VIEW ==================== -->
+        <section id="view-study" class="space-y-6">
+            <!-- Status & Mode Control Bar -->
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <!-- Filter / Queue Status Pills -->
+                <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-center sm:justify-start">
+                    <button onclick="setStudyFilter('due')" id="filter-due" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-1.5">
+                        <span>今日復習・新規</span>
+                        <span id="count-due" class="bg-white/20 px-1.5 py-0.5 rounded-md">0</span>
+                    </button>
+                    <button onclick="setStudyFilter('new')" id="filter-new" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 hover:bg-slate-200 transition flex items-center gap-1.5">
+                        <span>新規のみ</span>
+                        <span id="count-new" class="bg-slate-200 dark:bg-slate-600 px-1.5 py-0.5 rounded-md">0</span>
+                    </button>
+                    <button onclick="setStudyFilter('all')" id="filter-all" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 hover:bg-slate-200 transition flex items-center gap-1.5">
+                        <span>全単語練習</span>
+                        <span id="count-all" class="bg-slate-200 dark:bg-slate-600 px-1.5 py-0.5 rounded-md">0</span>
+                    </button>
+                </div>
+
+                <!-- Study Mode Switcher (Flashcard vs Quiz) -->
+                <div class="flex bg-slate-100 dark:bg-slate-700 p-1 rounded-xl w-full sm:w-auto">
+                    <button onclick="setStudyMode('flashcard')" id="mode-flashcard" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-600 text-slate-900 dark:text-white shadow-sm transition">
+                        <i class="fa-regular fa-clone mr-1"></i> フラッシュカード
+                    </button>
+                    <button onclick="setStudyMode('quiz')" id="mode-quiz" class="flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 transition">
+                        <i class="fa-solid fa-list-check mr-1"></i> 4択クイズ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Empty Queue State (All Caught Up!) -->
+            <div id="study-complete-state" class="hidden bg-white dark:bg-slate-800 rounded-3xl p-8 sm:p-12 text-center shadow-sm border border-slate-200 dark:border-slate-700">
+                <div class="w-20 h-20 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">
+                    <i class="fa-solid fa-check-double"></i>
+                </div>
+                <h2 class="text-2xl font-bold mb-2">本日の復習はすべて完了しました！</h2>
+                <p class="text-slate-500 dark:text-slate-400 text-sm max-w-md mx-auto mb-6">
+                    素晴らしいペースです！忘却曲線に基づき、最適なタイミングで次の復習がスケジュールされています。時間を進めて復習テストを試すこともできます。
+                </p>
+                <div class="flex flex-wrap justify-center gap-3">
+                    <button onclick="advanceTime(1)" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold shadow-sm transition">
+                        <i class="fa-solid fa-forward mr-1.5"></i> 1日進めて復習を試す
+                    </button>
+                    <button onclick="setStudyFilter('all')" class="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-semibold transition">
+                        全単語を自主練習する
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Study Area -->
+            <div id="study-active-area" class="max-w-2xl mx-auto">
+                <!-- Progress Indicator -->
+                <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2 px-1">
+                    <span id="queue-progress-text">残り: 0 語</span>
+                    <span id="card-status-tag" class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-medium">新規単語</span>
+                </div>
+
+                <!-- MODE A: FLASHCARD -->
+                <div id="flashcard-container" class="space-y-5">
+                    <!-- 3D Card Wrapper -->
+                    <div onclick="flipCard()" class="perspective-1000 w-full h-[380px] sm:h-[400px] cursor-pointer select-none group">
+                        <div id="flashcard-inner" class="relative w-full h-full transition-transform duration-500 transform-style-3d">
+                            
+                            <!-- FRONT OF CARD -->
+                            <div class="absolute inset-0 backface-hidden bg-white dark:bg-slate-800 rounded-3xl shadow-md border border-slate-200 dark:border-slate-700 p-6 sm:p-10 flex flex-col items-center justify-between">
+                                <div class="w-full flex justify-between items-center text-xs text-slate-400">
+                                    <span><i class="fa-solid fa-rotate mr-1"></i> クリックで答えを表示</span>
+                                    <span id="fc-retention-front" class="font-medium text-slate-500 dark:text-slate-400">定着度: --%</span>
+                                </div>
+
+                                <div class="text-center my-auto space-y-3">
+                                    <span id="fc-pos" class="inline-block px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold">verb</span>
+                                    <h2 id="fc-word" class="text-4xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white">confirm</h2>
+                                    <p id="fc-phonetic" class="text-slate-500 dark:text-slate-400 font-mono text-base">/kənˈfɜːrm/</p>
+                                    
+                                    <!-- Audio Button (Stop propagation so card doesn't flip) -->
+                                    <div class="pt-2">
+                                        <button onclick="event.stopPropagation(); speakCurrentWord()" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-50 hover:bg-brand-100 text-brand-600 dark:bg-brand-900/40 dark:hover:bg-brand-900/60 dark:text-brand-300 text-sm font-medium transition shadow-sm">
+                                            <i class="fa-solid fa-volume-high"></i> 発音を聞く (US)
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="text-xs text-slate-400 dark:text-slate-500">
+                                    スペースキーでも反転できます
+                                </div>
+                            </div>
+
+                            <!-- BACK OF CARD -->
+                            <div class="absolute inset-0 backface-hidden rotate-y-180 bg-white dark:bg-slate-800 rounded-3xl shadow-md border-2 border-brand-500/30 dark:border-brand-400/30 p-6 sm:p-8 flex flex-col justify-between overflow-y-auto">
+                                <div>
+                                    <!-- Top Word & Audio Mini Header -->
+                                    <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3 mb-4">
+                                        <div class="flex items-baseline gap-2.5">
+                                            <h3 id="fc-back-word" class="text-2xl font-bold text-slate-900 dark:text-white">confirm</h3>
+                                            <span id="fc-back-phonetic" class="text-xs font-mono text-slate-400">/kənˈfɜːrm/</span>
+                                        </div>
+                                        <button onclick="event.stopPropagation(); speakCurrentWord()" class="p-2 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300 hover:bg-brand-100 transition" title="単語を発音">
+                                            <i class="fa-solid fa-volume-high"></i>
+                                        </button>
+                                    </div>
+
+                                    <!-- Japanese Meaning -->
+                                    <div class="mb-4">
+                                        <span class="text-[11px] font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400 block mb-0.5">日本語訳</span>
+                                        <p id="fc-meaning" class="text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100">〜を確認する、裏付ける</p>
+                                    </div>
+
+                                    <!-- Simple English Definition / Explanation -->
+                                    <div class="mb-4 bg-slate-50 dark:bg-slate-700/50 p-3.5 rounded-xl border border-slate-100 dark:border-slate-700">
+                                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+                                            <i class="fa-solid fa-lightbulb text-amber-500 mr-1"></i> English Explanation
+                                        </span>
+                                        <p id="fc-explanation" class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                                            To make sure that something is true or correct, especially by checking details.
+                                        </p>
+                                    </div>
+
+                                    <!-- Example Sentence -->
+                                    <div class="bg-indigo-50/60 dark:bg-indigo-950/40 p-3.5 rounded-xl border border-indigo-100 dark:border-indigo-900/50">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Example Sentence</span>
+                                            <button onclick="event.stopPropagation(); speakCurrentExample()" class="text-xs flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-medium">
+                                                <i class="fa-solid fa-volume-low"></i> 例文音声
+                                            </button>
+                                        </div>
+                                        <p id="fc-example-en" class="text-sm font-medium text-slate-800 dark:text-slate-100 mb-1">
+                                            Please confirm your flight reservation at least 24 hours before departure.
+                                        </p>
+                                        <p id="fc-example-ja" class="text-xs text-slate-500 dark:text-slate-400">
+                                            出発の少なくとも24時間前までにフライトの予約を確認してください。
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- SRS Rating Buttons (4-stage SM-2 Evaluation) -->
+                    <div id="srs-controls" class="transition-opacity duration-200">
+                        <p class="text-center text-xs text-slate-500 dark:text-slate-400 mb-2.5">記憶の定着度を選んでください（次回の復習間隔が自動計算されます）</p>
+                        <div class="grid grid-cols-4 gap-2 sm:gap-3">
+                            <button onclick="rateCard(1)" class="flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 transition active:scale-95">
+                                <span class="font-bold text-sm">もう一度</span>
+                                <span class="text-[10px] opacity-80">Again</span>
+                                <span id="interval-preview-1" class="text-[11px] font-semibold mt-1 px-1.5 py-0.5 bg-rose-200/60 dark:bg-rose-800/60 rounded">今日中</span>
+                            </button>
+                            <button onclick="rateCard(2)" class="flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 transition active:scale-95">
+                                <span class="font-bold text-sm">難しい</span>
+                                <span class="text-[10px] opacity-80">Hard</span>
+                                <span id="interval-preview-2" class="text-[11px] font-semibold mt-1 px-1.5 py-0.5 bg-amber-200/60 dark:bg-amber-800/60 rounded">1日後</span>
+                            </button>
+                            <button onclick="rateCard(3)" class="flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 transition active:scale-95">
+                                <span class="font-bold text-sm">普通</span>
+                                <span class="text-[10px] opacity-80">Good</span>
+                                <span id="interval-preview-3" class="text-[11px] font-semibold mt-1 px-1.5 py-0.5 bg-emerald-200/60 dark:bg-emerald-800/60 rounded">1日後</span>
+                            </button>
+                            <button onclick="rateCard(4)" class="flex flex-col items-center justify-center p-2.5 sm:p-3 rounded-2xl bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 transition active:scale-95">
+                                <span class="font-bold text-sm">簡単</span>
+                                <span class="text-[10px] opacity-80">Easy</span>
+                                <span id="interval-preview-4" class="text-[11px] font-semibold mt-1 px-1.5 py-0.5 bg-sky-200/60 dark:bg-sky-800/60 rounded">4日後</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MODE B: 4-CHOICE QUIZ -->
+                <div id="quiz-container" class="hidden space-y-5">
+                    <div class="bg-white dark:bg-slate-800 rounded-3xl shadow-md border border-slate-200 dark:border-slate-700 p-6 sm:p-8">
+                        <div class="text-center mb-6">
+                            <span id="quiz-pos" class="inline-block px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold mb-2">verb</span>
+                            <div class="flex items-center justify-center gap-3">
+                                <h2 id="quiz-word" class="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white">confirm</h2>
+                                <button onclick="speakCurrentWord()" class="w-9 h-9 rounded-full bg-brand-50 text-brand-600 dark:bg-brand-900/40 dark:text-brand-300 flex items-center justify-center hover:bg-brand-100 transition">
+                                    <i class="fa-solid fa-volume-high text-sm"></i>
+                                </button>
+                            </div>
+                            <p id="quiz-phonetic" class="text-slate-400 font-mono text-sm mt-1">/kənˈfɜːrm/</p>
+                            <p id="quiz-hint-en" class="text-xs text-slate-500 dark:text-slate-400 mt-3 italic bg-slate-50 dark:bg-slate-700/40 py-2 px-3 rounded-lg">
+                                "To make sure that something is true or correct..."
+                            </p>
+                        </div>
+
+                        <!-- 4 Options -->
+                        <div id="quiz-options" class="grid grid-cols-1 gap-3">
+                            <!-- Populated by JS -->
+                        </div>
+
+                        <!-- Quiz Feedback & Explanation -->
+                        <div id="quiz-feedback" class="hidden mt-6 pt-5 border-t border-slate-100 dark:border-slate-700 space-y-4">
+                            <div id="quiz-result-banner" class="p-3 rounded-xl text-sm font-bold flex items-center gap-2"></div>
+                            
+                            <div class="bg-slate-50 dark:bg-slate-700/50 p-3.5 rounded-xl text-sm">
+                                <p class="font-semibold text-slate-800 dark:text-slate-200 mb-1" id="quiz-exp-en"></p>
+                                <p class="text-slate-600 dark:text-slate-300 text-xs" id="quiz-ex-en"></p>
+                                <p class="text-slate-500 dark:text-slate-400 text-xs mt-0.5" id="quiz-ex-ja"></p>
+                            </div>
+
+                            <button onclick="proceedAfterQuiz()" class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white rounded-xl font-semibold text-sm shadow-sm transition">
+                                次の単語へ進む <i class="fa-solid fa-arrow-right ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: FORGETTING CURVE & DASHBOARD ==================== -->
+        <section id="view-dashboard" class="hidden space-y-6">
+            <!-- Top Summary Metrics -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">総登録単語数</div>
+                    <div class="text-2xl font-bold text-slate-900 dark:text-white" id="stat-total">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">新規（未学習）</div>
+                    <div class="text-2xl font-bold text-blue-600 dark:text-blue-400" id="stat-new">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">学習中（定着途中）</div>
+                    <div class="text-2xl font-bold text-amber-500" id="stat-learning">0</div>
+                </div>
+                <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mb-1">定着済み (間隔7日+)</div>
+                    <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400" id="stat-mastered">0</div>
+                </div>
+            </div>
+
+            <!-- Ebbinghaus Forgetting Curve Visualization -->
+            <div class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white">エビングハウスの忘却曲線と間隔反復モデル</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">適切なタイミングで復習することで記憶の減衰を防ぎ、長期記憶へ定着させます。</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs">
+                        <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-rose-400 inline-block"></span> 復習なし</span>
+                        <span class="flex items-center gap-1"><span class="w-3 h-1 bg-brand-600 inline-block rounded"></span> SRS間隔反復</span>
+                    </div>
+                </div>
+                
+                <!-- Responsive Canvas Container -->
+                <div class="w-full h-64 sm:h-72 relative">
+                    <canvas id="forgettingCurveCanvas" class="w-full h-full block rounded-xl"></canvas>
+                </div>
+
+                <!-- Average Retention Bar -->
+                <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-700">
+                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                        <span class="text-slate-600 dark:text-slate-300">学習済み単語の平均記憶定着率（現在時刻基準）</span>
+                        <span id="avg-retention-text" class="text-brand-600 dark:text-brand-400">0%</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                        <div id="avg-retention-bar" class="h-full bg-gradient-to-r from-brand-500 to-emerald-500 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: WORD MANAGEMENT ==================== -->
+        <section id="view-words" class="hidden space-y-6">
+            <!-- Add New Word Form -->
+            <div class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                <h3 class="font-bold text-base sm:text-lg mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-plus-circle text-brand-600"></i> 新しい単語を追加
+                </h3>
+                <form id="add-word-form" onsubmit="handleAddWord(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">英単語 *</label>
+                        <input type="text" id="input-word" required placeholder="例: negotiate" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">品詞</label>
+                            <select id="input-pos" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                                <option value="verb">verb (動詞)</option>
+                                <option value="noun">noun (名詞)</option>
+                                <option value="adjective">adjective (形容詞)</option>
+                                <option value="adverb">adverb (副詞)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">発音記号 (任意)</label>
+                            <input type="text" id="input-phonetic" placeholder="/nɪˈɡoʊʃieɪt/" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">日本語訳 *</label>
+                        <input type="text" id="input-meaning" required placeholder="例: 交渉する、取り決める" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">英語での解説 (English Explanation) *</label>
+                        <input type="text" id="input-explanation" required placeholder="例: To discuss something to reach an agreement." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">英語例文 *</label>
+                        <input type="text" id="input-example-en" required placeholder="例: We are negotiating a new contract." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">例文の日本語訳 *</label>
+                        <input type="text" id="input-example-ja" required placeholder="例: 私たちは新しい契約について交渉しています。" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                    </div>
+                    <div class="sm:col-span-2 flex justify-end">
+                        <button type="submit" class="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-sm transition">
+                            単語リストに登録する
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Word List Table -->
+            <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <h3 class="font-bold text-base">収録単語一覧</h3>
+                        <span id="word-list-count" class="text-xs px-2 py-0.5 bg-slate-100 dark:bg-slate-700 rounded-full font-semibold">25語</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="search-word-input" oninput="renderWordList()" placeholder="単語・意味を検索..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 outline-none focus:ring-2 focus:ring-brand-500">
+                        <button onclick="resetAllProgress()" class="px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/50 rounded-xl border border-rose-200 dark:border-rose-800 transition">
+                            データ初期化
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 dark:bg-slate-700/50 text-slate-500 dark:text-slate-400 text-xs uppercase">
+                                <th class="py-3 px-4 font-semibold">単語</th>
+                                <th class="py-3 px-4 font-semibold">意味</th>
+                                <th class="py-3 px-4 font-semibold hidden md:table-cell">定着度 / 状態</th>
+                                <th class="py-3 px-4 font-semibold">次回予定</th>
+                                <th class="py-3 px-4 font-semibold text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="word-table-body" class="divide-y divide-slate-100 dark:divide-slate-700 text-sm">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. INITIAL DATA (25 Practical TOEIC 500-600 Level Vocabulary Words)
+         * ============================================================================
+         */
+        const INITIAL_VOCABULARY = [
+            {
+                id: 'w1',
+                word: 'confirm',
+                pos: 'verb',
+                phonetic: '/kənˈfɜːrm/',
+                meaning: '〜を確認する、確定する',
+                explanation: 'To make sure that something is true or correct, especially by checking details.',
+                exampleEn: 'Please confirm your flight reservation at least 24 hours before departure.',
+                exampleJa: '出発の少なくとも24時間前までにフライトの予約を確認してください。'
+            },
+            {
+                id: 'w2',
+                word: 'schedule',
+                pos: 'noun / verb',
+                phonetic: '/ˈskedʒuːl/',
+                meaning: '予定、スケジュール；〜を予定する',
+                explanation: 'A plan that lists events or tasks and the times when they will happen.',
+                exampleEn: 'The meeting is scheduled to start at 10:00 AM in Conference Room B.',
+                exampleJa: '会議は第2会議室で午前10時に開始する予定です。'
+            },
+            {
+                id: 'w3',
+                word: 'available',
+                pos: 'adjective',
+                phonetic: '/əˈveɪləbl/',
+                meaning: '利用できる、入手可能な、（人が）手が空いている',
+                explanation: 'Ready to be used, bought, or found; free to do something.',
+                exampleEn: 'This discount offer is only available until the end of this month.',
+                exampleJa: 'この割引特典は今月末までのみ利用可能です。'
+            },
+            {
+                id: 'w4',
+                word: 'purchase',
+                pos: 'verb / noun',
+                phonetic: '/ˈpɜːrtʃəs/',
+                meaning: '〜を購入する；購入（品）',
+                explanation: 'To buy something, especially something formal or expensive.',
+                exampleEn: 'Customers can purchase tickets online or at the theater entrance.',
+                exampleJa: 'お客様はオンラインまたは劇場の入り口でチケットを購入できます。'
+            },
+            {
+                id: 'w5',
+                word: 'require',
+                pos: 'verb',
+                phonetic: '/rɪˈkwaɪər/',
+                meaning: '〜を必要とする、要求する',
+                explanation: 'To need something or make something necessary by rule or law.',
+                exampleEn: 'All visitors are required to wear a security badge inside the building.',
+                exampleJa: 'すべての訪問者は建物内でセキュリティバッジを着用することが義務付けられています。'
+            },
+            {
+                id: 'w6',
+                word: 'provide',
+                pos: 'verb',
+                phonetic: '/prəˈvaɪd/',
+                meaning: '〜を提供する、与える',
+                explanation: 'To give someone something that they need or want.',
+                exampleEn: 'The hotel provides free Wi-Fi access to all staying guests.',
+                exampleJa: 'そのホテルはすべての宿泊客に無料のWi-Fiアクセスを提供しています。'
+            },
+            {
+                id: 'w7',
+                word: 'policy',
+                pos: 'noun',
+                phonetic: '/ˈpɑːləsi/',
+                meaning: '方針、規定、ポリシー',
+                explanation: 'A set of rules or a plan of action agreed on by a business or government.',
+                exampleEn: 'Please read our return policy carefully before buying any items.',
+                exampleJa: '商品を購入する前に、当社の返品規定をよくお読みください。'
+            },
+            {
+                id: 'w8',
+                word: 'improve',
+                pos: 'verb',
+                phonetic: '/ɪmˈpruːv/',
+                meaning: '〜を改善する、向上させる',
+                explanation: 'To make something better or become better than before.',
+                exampleEn: 'We updated our website to improve the overall customer experience.',
+                exampleJa: '全体的な顧客体験を向上させるためにウェブサイトを更新しました。'
+            },
+            {
+                id: 'w9',
+                word: 'delay',
+                pos: 'verb / noun',
+                phonetic: '/dɪˈleɪ/',
+                meaning: '〜を遅らせる；遅延、遅れ',
+                explanation: 'To make something happen at a later time than originally planned.',
+                exampleEn: 'Heavy snow delayed several trains this morning.',
+                exampleJa: '大雪のため、今朝いくつかの電車に遅れが出ました。'
+            },
+            {
+                id: 'w10',
+                word: 'arrange',
+                pos: 'verb',
+                phonetic: '/əˈreɪndʒ/',
+                meaning: '〜を手配する、段取りをつける、整理する',
+                explanation: 'To plan, prepare, or organize something in advance.',
+                exampleEn: 'My assistant will arrange a taxi to take you to the airport.',
+                exampleJa: '私のアシスタントが空港までお送りするタクシーを手配します。'
+            },
+            {
+                id: 'w11',
+                word: 'submit',
+                pos: 'verb',
+                phonetic: '/səbˈmɪt/',
+                meaning: '〜を提出する',
+                explanation: 'To give a document, proposal, or report to someone for review or approval.',
+                exampleEn: 'Please submit your expense report by Friday afternoon.',
+                exampleJa: '金曜日の午後までに経費報告書を提出してください。'
+            },
+            {
+                id: 'w12',
+                word: 'attend',
+                pos: 'verb',
+                phonetic: '/əˈtend/',
+                meaning: '〜に出席する、参加する',
+                explanation: 'To go to an event, meeting, or class.',
+                exampleEn: 'Over two hundred people attended the annual technology conference.',
+                exampleJa: '200人以上が年次技術会議に出席しました。'
+            },
+            {
+                id: 'w13',
+                word: 'refund',
+                pos: 'noun / verb',
+                phonetic: '/ˈriːfʌnd/',
+                meaning: '返金、払い戻し；〜を返金する',
+                explanation: 'Money that is paid back to you when you return something or are unhappy with a service.',
+                exampleEn: 'You can get a full refund if you cancel within seven days.',
+                exampleJa: '7日以内にキャンセルすれば全額返金を受けられます。'
+            },
+            {
+                id: 'w14',
+                word: 'request',
+                pos: 'noun / verb',
+                phonetic: '/rɪˈkwest/',
+                meaning: '要請、依頼；〜を要請する',
+                explanation: 'The act of asking for something politely or formally.',
+                exampleEn: 'Additional brochures are available upon request at the front desk.',
+                exampleJa: '追加のパンフレットはフロントデスクにてご要望に応じて入手できます。'
+            },
+            {
+                id: 'w15',
+                word: 'support',
+                pos: 'verb / noun',
+                phonetic: '/səˈpɔːrt/',
+                meaning: '〜を支援する、支持する；支援、サポート',
+                explanation: 'To help or encourage someone or something during a difficult time or process.',
+                exampleEn: 'Our technical support team is ready to help you 24 hours a day.',
+                exampleJa: '当社のテクニカルサポートチームは24時間体制でお手伝いいたします。'
+            },
+            {
+                id: 'w16',
+                word: 'offer',
+                pos: 'verb / noun',
+                phonetic: '/ˈɔːfər/',
+                meaning: '〜を提供する、申し出る；申し出、特典',
+                explanation: 'To ask someone if they would like to have something or if they would like you to do something.',
+                exampleEn: 'The company offered him a full-time position after his internship.',
+                exampleJa: 'その会社はインターンシップ後に彼に正社員の職を提示しました。'
+            },
+            {
+                id: 'w17',
+                word: 'apply',
+                pos: 'verb',
+                phonetic: '/əˈplaɪ/',
+                meaning: '申し込む、応募する；適用する',
+                explanation: 'To make a formal request, usually in writing, for a job, loan, or permission.',
+                exampleEn: 'Candidates should apply for the position through our career portal.',
+                exampleJa: '応募者は当社の採用ポータルからその職に応募する必要があります。'
+            },
+            {
+                id: 'w18',
+                word: 'cancel',
+                pos: 'verb',
+                phonetic: '/ˈkænsl/',
+                meaning: '〜を取り消す、中止する',
+                explanation: 'To decide that an organized event will not happen or to stop an order.',
+                exampleEn: 'We had to cancel the outdoor event due to the heavy rain.',
+                exampleJa: '大雨のため、屋外イベントを中止しなければなりませんでした。'
+            },
+            {
+                id: 'w19',
+                word: 'update',
+                pos: 'verb / noun',
+                phonetic: '/ˌʌpˈdeɪt/',
+                meaning: '〜を更新する、最新にする；最新情報',
+                explanation: 'To make something more modern or add the most recent information.',
+                exampleEn: 'Please remember to update your contact information in our system.',
+                exampleJa: 'システム内の連絡先情報を更新することを忘れないでください。'
+            },
+            {
+                id: 'w20',
+                word: 'prepare',
+                pos: 'verb',
+                phonetic: '/prɪˈper/',
+                meaning: '〜を準備する、用意する',
+                explanation: 'To make something or someone ready for use or for a future event.',
+                exampleEn: 'She spent the whole morning preparing slides for her presentation.',
+                exampleJa: '彼女はプレゼンテーション用のスライドを準備して午前中いっぱいを過ごしました。'
+            },
+            {
+                id: 'w21',
+                word: 'announce',
+                pos: 'verb',
+                phonetic: '/əˈnaʊns/',
+                meaning: '〜を発表する、告知する',
+                explanation: 'To tell people something officially, especially about a plan or decision.',
+                exampleEn: 'The CEO will announce the new product line next Monday.',
+                exampleJa: 'CEOは来週の月曜日に新しい製品ラインを発表する予定です。'
+            },
+            {
+                id: 'w22',
+                word: 'department',
+                pos: 'noun',
+                phonetic: '/dɪˈpɑːrtmənt/',
+                meaning: '部門、部署、売り場',
+                explanation: 'A section of a large organization such as a company, university, or store.',
+                exampleEn: 'If you have questions about your invoice, please contact the accounting department.',
+                exampleJa: '請求書について質問がある場合は、経理部門にお問い合わせください。'
+            },
+            {
+                id: 'w23',
+                word: 'deliver',
+                pos: 'verb',
+                phonetic: '/dɪˈlɪvər/',
+                meaning: '〜を配達する、届ける',
+                explanation: 'To take goods, letters, or packages to a person or place.',
+                exampleEn: 'Your order will be delivered within three business days.',
+                exampleJa: 'ご注文の品は3営業日以内に配達されます。'
+            },
+            {
+                id: 'w24',
+                word: 'discount',
+                pos: 'noun / verb',
+                phonetic: '/ˈdɪskaʊnt/',
+                meaning: '割引；〜を割引する',
+                explanation: 'A reduction in the usual price of something.',
+                exampleEn: 'Members receive a 15% discount on all books and stationery.',
+                exampleJa: '会員はすべての書籍と文房具が15%割引になります。'
+            },
+            {
+                id: 'w25',
+                word: 'recommend',
+                pos: 'verb',
+                phonetic: '/ˌrekəˈmend/',
+                meaning: '〜を勧める、推薦する',
+                explanation: 'To suggest that someone or something would be good or suitable for a particular job or purpose.',
+                exampleEn: 'I highly recommend booking your hotel room well in advance.',
+                exampleJa: 'かなり前もってホテルの部屋を予約することを強くお勧めします。'
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * 2. APPLICATION STATE & STORAGE MANAGEMENT
+         * ============================================================================
+         */
+        const STORAGE_KEY = 'srs_vocab_app_data_v1';
+        const DAY_MS = 24 * 60 * 60 * 1000;
+
+        let appState = {
+            words: [],           // Array of word objects with SRS metadata
+            timeOffsetDays: 0,   // Simulated days forward for demo/testing
+            darkMode: false
+        };
+
+        // Current Study Session State
+        let studyState = {
+            filter: 'due',       // 'due' | 'new' | 'all'
+            mode: 'flashcard',   // 'flashcard' | 'quiz'
+            queue: [],           // Filtered list of word IDs to study
+            currentIndex: 0,
+            isFlipped: false,
+            quizAnswered: false,
+            quizSelectedCorrect: false
+        };
+
+        /**
+         * Get current virtual timestamp (Real time + simulated offset)
+         */
+        function getVirtualNow() {
+            return Date.now() + (appState.timeOffsetDays * DAY_MS);
+        }
+
+        /**
+         * Format timestamp into YYYY/MM/DD
+         */
+        function formatDate(timestamp) {
+            const d = new Date(timestamp);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}/${m}/${day}`;
+        }
+
+        /**
+         * Initialize SRS fields for a word object
+         */
+        function createSRSWord(baseWord) {
+            return {
+                ...baseWord,
+                srs: {
+                    reps: 0,             // Number of consecutive successful reviews
+                    interval: 0,         // Current interval in days
+                    easeFactor: 2.5,     // SM-2 Ease Factor (default 2.5)
+                    nextReview: 0,       // Timestamp when next review is due (0 = new/immediate)
+                    lastReview: null     // Timestamp of last review
+                }
+            };
+        }
+
+        /**
+         * Load state from localStorage or seed initial words
+         */
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    appState.words = parsed.words || [];
+                    appState.timeOffsetDays = parsed.timeOffsetDays || 0;
+                    appState.darkMode = !!parsed.darkMode;
+                } else {
+                    appState.words = INITIAL_VOCABULARY.map(createSRSWord);
+                    saveState();
+                }
+            } catch (e) {
+                console.error('Failed to load state:', e);
+                appState.words = INITIAL_VOCABULARY.map(createSRSWord);
+            }
+            applyTheme();
+        }
+
+        /**
+         * Persist state to localStorage
+         */
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Failed to save state:', e);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. SPACED REPETITION ALGORITHM (SM-2 BASED FORGETTING CURVE)
+         * ============================================================================
+         * Rating:
+         * 1 = Again (もう一度) -> Reset reps, interval = 0 (review again today)
+         * 2 = Hard (難しい)   -> Slight interval increase, decrease easeFactor
+         * 3 = Good (普通)     -> Standard SM-2 progression (1d -> 6d -> interval * EF)
+         * 4 = Easy (簡単)     -> Bonus interval multiplier, increase easeFactor
+         */
+        function calculateNextSRS(srs, rating, nowTimestamp) {
+            let { reps, interval, easeFactor } = srs;
+
+            if (rating === 1) {
+                // Again: Memory lapsed
+                reps = 0;
+                interval = 0;
+                easeFactor = Math.max(1.3, easeFactor - 0.2);
+            } else {
+                // Successful recall (Hard, Good, Easy)
+                if (reps === 0) {
+                    interval = rating === 4 ? 4 : 1;
+                } else if (reps === 1) {
+                    interval = rating === 2 ? 2 : (rating === 4 ? 8 : 6);
+                } else {
+                    if (rating === 2) {
+                        interval = Math.max(1, Math.round(interval * 1.2));
+                    } else if (rating === 3) {
+                        interval = Math.round(interval * easeFactor);
+                    } else if (rating === 4) {
+                        interval = Math.round(interval * easeFactor * 1.3);
+                    }
+                }
+                reps += 1;
+
+                // Update Ease Factor (SM-2 formula adaptation)
+                if (rating === 2) easeFactor = Math.max(1.3, easeFactor - 0.15);
+                if (rating === 4) easeFactor = easeFactor + 0.15;
+            }
+
+            // Calculate nextReview timestamp
+            // If interval === 0 ("Again"), set due 10 minutes from now (or keep due immediately in session)
+            const nextReview = interval === 0 
+                ? nowTimestamp 
+                : nowTimestamp + (interval * DAY_MS);
+
+            return {
+                reps,
+                interval,
+                easeFactor: Number(easeFactor.toFixed(2)),
+                nextReview,
+                lastReview: nowTimestamp
+            };
+        }
+
+        /**
+         * Calculate current memory retention percentage (0 - 100%) based on Ebbinghaus exponential decay:
+         * R = e^(-t / S) where t = elapsed days, S = memory stability (derived from interval)
+         */
+        function calculateRetention(word, nowTimestamp) {
+            const { srs } = word;
+            if (!srs.lastReview || srs.reps === 0) return 0;
+
+            const elapsedDays = Math.max(0, (nowTimestamp - srs.lastReview) / DAY_MS);
+            // Stability S scales with current interval (minimum 1 day stability after first review)
+            const stability = Math.max(1.2, srs.interval * 1.4);
+            const retention = Math.exp(-elapsedDays / stability) * 100;
+            return Math.min(100, Math.max(5, Math.round(retention)));
+        }
+
+        /**
+         * ============================================================================
+         * 4. WEB SPEECH API (US ENGLISH PRONUNCIATION)
+         * ============================================================================
+         */
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) {
+                showToast('お使いのブラウザは音声読み上げに対応していません。', 'error');
+                return;
+            }
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 0.95; // Slightly slower for clear learning
+
+            // Try to select a US English voice explicitly
+            const voices = window.speechSynthesis.getVoices();
+            const usVoice = voices.find(v => v.lang === 'en-US' && (v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Natural')))
+                         || voices.find(v => v.lang === 'en-US');
+            if (usVoice) {
+                utterance.voice = usVoice;
+            }
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // Preload voices on some browsers
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+        }
+
+        function speakCurrentWord() {
+            const wordObj = getCurrentStudyWord();
+            if (wordObj) speakText(wordObj.word);
+        }
+
+        function speakCurrentExample() {
+            const wordObj = getCurrentStudyWord();
+            if (wordObj) speakText(wordObj.exampleEn);
+        }
+
+        /**
+         * ============================================================================
+         * 5. STUDY SESSION & UI CONTROLLERS
+         * ============================================================================
+         */
+        function getCurrentStudyWord() {
+            if (studyState.queue.length === 0) return null;
+            const id = studyState.queue[studyState.currentIndex];
+            return appState.words.find(w => w.id === id) || null;
+        }
+
+        /**
+         * Rebuild study queue based on selected filter and current virtual time
+         */
+        function buildStudyQueue(preserveCurrent = false) {
+            const now = getVirtualNow();
+            const dueWords = appState.words.filter(w => w.srs.nextReview <= now);
+            const newWords = appState.words.filter(w => w.srs.reps === 0 && w.srs.lastReview === null);
+
+            // Update filter counts
+            document.getElementById('count-due').textContent = dueWords.length;
+            document.getElementById('count-new').textContent = newWords.length;
+            document.getElementById('count-all').textContent = appState.words.length;
+            document.getElementById('nav-due-badge').textContent = dueWords.length;
+
+            let filtered = [];
+            if (studyState.filter === 'due') {
+                // Prioritize due reviews first, then new words
+                filtered = [...dueWords].sort((a, b) => a.srs.nextReview - b.srs.nextReview);
+            } else if (studyState.filter === 'new') {
+                filtered = newWords;
+            } else {
+                filtered = [...appState.words];
+            }
+
+            if (!preserveCurrent) {
+                studyState.queue = filtered.map(w => w.id);
+                studyState.currentIndex = 0;
+            }
+            renderStudyArea();
+        }
+
+        function setStudyFilter(filter) {
+            studyState.filter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 hover:bg-slate-200 transition flex items-center gap-1.5';
+            });
+            const activeBtn = document.getElementById(`filter-${filter}`);
+            if (activeBtn) {
+                activeBtn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-brand-600 text-white shadow-sm transition flex items-center gap-1.5';
+            }
+            buildStudyQueue(false);
+        }
+
+        function setStudyMode(mode) {
+            studyState.mode = mode;
+            const fcBtn = document.getElementById('mode-flashcard');
+            const qzBtn = document.getElementById('mode-quiz');
+
+            if (mode === 'flashcard') {
+                fcBtn.className = 'flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-600 text-slate-900 dark:text-white shadow-sm transition';
+                qzBtn.className = 'flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 transition';
+                document.getElementById('flashcard-container').classList.remove('hidden');
+                document.getElementById('quiz-container').classList.add('hidden');
+            } else {
+                qzBtn.className = 'flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-600 text-slate-900 dark:text-white shadow-sm transition';
+                fcBtn.className = 'flex-1 sm:flex-none px-4 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 transition';
+                document.getElementById('flashcard-container').classList.add('hidden');
+                document.getElementById('quiz-container').classList.remove('hidden');
+            }
+            renderStudyArea();
+        }
+
+        function renderStudyArea() {
+            const wordObj = getCurrentStudyWord();
+            const completeState = document.getElementById('study-complete-state');
+            const activeArea = document.getElementById('study-active-area');
+
+            if (!wordObj) {
+                completeState.classList.remove('hidden');
+                activeArea.classList.add('hidden');
+                return;
+            }
+
+            completeState.classList.add('hidden');
+            activeArea.classList.remove('hidden');
+
+            // Update queue progress & status badge
+            const remaining = studyState.queue.length - studyState.currentIndex;
+            document.getElementById('queue-progress-text').textContent = `学習キュー残り: ${remaining} 語 (${studyState.currentIndex + 1} / ${studyState.queue.length})`;
+
+            const tagEl = document.getElementById('card-status-tag');
+            if (wordObj.srs.reps === 0 && !wordObj.srs.lastReview) {
+                tagEl.textContent = '新規単語 (New)';
+                tagEl.className = 'px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-semibold';
+            } else if (wordObj.srs.interval >= 7) {
+                tagEl.textContent = `定着済み (間隔: ${wordObj.srs.interval}日)`;
+                tagEl.className = 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 font-semibold';
+            } else {
+                tagEl.textContent = `復習中 (間隔: ${wordObj.srs.interval}日)`;
+                tagEl.className = 'px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 font-semibold';
+            }
+
+            if (studyState.mode === 'flashcard') {
+                renderFlashcard(wordObj);
+            } else {
+                renderQuiz(wordObj);
+            }
+        }
+
+        function renderFlashcard(wordObj) {
+            studyState.isFlipped = false;
+            const inner = document.getElementById('flashcard-inner');
+            inner.classList.remove('rotate-y-180');
+
+            const retention = calculateRetention(wordObj, getVirtualNow());
+            document.getElementById('fc-retention-front').textContent = wordObj.srs.lastReview ? `記憶定着度: ${retention}%` : '初回学習';
+
+            // Front
+            document.getElementById('fc-pos').textContent = wordObj.pos;
+            document.getElementById('fc-word').textContent = wordObj.word;
+            document.getElementById('fc-phonetic').textContent = wordObj.phonetic || '';
+
+            // Back
+            document.getElementById('fc-back-word').textContent = wordObj.word;
+            document.getElementById('fc-back-phonetic').textContent = wordObj.phonetic || '';
+            document.getElementById('fc-meaning').textContent = wordObj.meaning;
+            document.getElementById('fc-explanation').textContent = wordObj.explanation;
+            document.getElementById('fc-example-en').textContent = wordObj.exampleEn;
+            document.getElementById('fc-example-ja').textContent = wordObj.exampleJa;
+
+            // Preview next intervals on the 4 buttons
+            const now = getVirtualNow();
+            [1, 2, 3, 4].forEach(rating => {
+                const sim = calculateNextSRS(wordObj.srs, rating, now);
+                const label = sim.interval === 0 ? '今日中' : `${sim.interval}日後`;
+                document.getElementById(`interval-preview-${rating}`).textContent = label;
+            });
+        }
+
+        function flipCard() {
+            studyState.isFlipped = !studyState.isFlipped;
+            const inner = document.getElementById('flashcard-inner');
+            if (studyState.isFlipped) {
+                inner.classList.add('rotate-y-180');
+            } else {
+                inner.classList.remove('rotate-y-180');
+            }
+        }
+
+        /**
+         * Rate card in Flashcard mode and update SRS schedule
+         */
+        function rateCard(rating) {
+            const wordObj = getCurrentStudyWord();
+            if (!wordObj) return;
+
+            const now = getVirtualNow();
+            wordObj.srs = calculateNextSRS(wordObj.srs, rating, now);
+            saveState();
+
+            if (rating === 1) {
+                // "Again": Re-queue at the end of current session so user practices it again today
+                studyState.queue.push(wordObj.id);
+                showToast(`「${wordObj.word}」をセッションの最後に再出題します。`, 'info');
+            } else {
+                showToast(`「${wordObj.word}」を ${wordObj.srs.interval}日後にスケジュールしました。`, 'success');
+            }
+
+            advanceToNextCard();
+        }
+
+        function advanceToNextCard() {
+            studyState.currentIndex += 1;
+            if (studyState.currentIndex >= studyState.queue.length) {
+                // Refresh queue to check if anything remains
+                buildStudyQueue(false);
+            } else {
+                // Update badge counts without resetting current index
+                const now = getVirtualNow();
+                const dueCount = appState.words.filter(w => w.srs.nextReview <= now).length;
+                const newCount = appState.words.filter(w => w.srs.reps === 0 && !w.srs.lastReview).length;
+                document.getElementById('count-due').textContent = dueCount;
+                document.getElementById('count-new').textContent = newCount;
+                document.getElementById('nav-due-badge').textContent = dueCount;
+                renderStudyArea();
+            }
+        }
+
+        /**
+         * Render 4-Choice Quiz Mode
+         */
+        function renderQuiz(wordObj) {
+            studyState.quizAnswered = false;
+            document.getElementById('quiz-feedback').classList.add('hidden');
+            document.getElementById('quiz-pos').textContent = wordObj.pos;
+            document.getElementById('quiz-word').textContent = wordObj.word;
+            document.getElementById('quiz-phonetic').textContent = wordObj.phonetic || '';
+            document.getElementById('quiz-hint-en').textContent = `"${wordObj.explanation}"`;
+
+            // Generate 3 distractors from other words
+            const others = appState.words.filter(w => w.id !== wordObj.id);
+            const shuffledOthers = others.sort(() => 0.5 - Math.random()).slice(0, 3);
+            const choices = [wordObj, ...shuffledOthers].sort(() => 0.5 - Math.random());
+
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+
+            choices.forEach((choice, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'quiz-option-btn w-full text-left p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-700/40 hover:bg-brand-50 dark:hover:bg-slate-700 transition font-medium text-sm flex items-center justify-between';
+                btn.innerHTML = `
+                    <span><span class="inline-block w-6 text-slate-400 font-bold">${idx + 1}.</span> ${choice.meaning}</span>
+                    <i class="fa-solid fa-circle-check opacity-0 text-lg"></i>
+                `;
+                btn.onclick = () => handleQuizAnswer(choice.id === wordObj.id, btn, wordObj);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function handleQuizAnswer(isCorrect, clickedBtn, wordObj) {
+            if (studyState.quizAnswered) return;
+            studyState.quizAnswered = true;
+            studyState.quizSelectedCorrect = isCorrect;
+
+            const allBtns = document.querySelectorAll('.quiz-option-btn');
+            allBtns.forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent.includes(wordObj.meaning)) {
+                    btn.classList.remove('bg-slate-50/70', 'dark:bg-slate-700/40', 'border-slate-200');
+                    btn.classList.add('bg-emerald-50', 'dark:bg-emerald-950/60', 'border-emerald-500', 'text-emerald-800', 'dark:text-emerald-200');
+                    btn.querySelector('i').classList.remove('opacity-0');
+                }
+            });
+
+            const banner = document.getElementById('quiz-result-banner');
+            const now = getVirtualNow();
+
+            if (isCorrect) {
+                // Update SRS as "Good (3)"
+                wordObj.srs = calculateNextSRS(wordObj.srs, 3, now);
+                banner.className = 'p-3 rounded-xl text-sm font-bold flex items-center gap-2 bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200';
+                banner.innerHTML = `<i class="fa-solid fa-circle-check text-lg"></i> 正解！次回は ${wordObj.srs.interval}日後に復習します。`;
+            } else {
+                clickedBtn.classList.add('bg-rose-50', 'dark:bg-rose-950/60', 'border-rose-500', 'text-rose-800', 'dark:text-rose-200');
+                // Update SRS as "Again (1)"
+                wordObj.srs = calculateNextSRS(wordObj.srs, 1, now);
+                studyState.queue.push(wordObj.id);
+                banner.className = 'p-3 rounded-xl text-sm font-bold flex items-center gap-2 bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200';
+                banner.innerHTML = `<i class="fa-solid fa-circle-xmark text-lg"></i> 不正解... セッションの最後に再出題されます。`;
+            }
+
+            saveState();
+
+            document.getElementById('quiz-exp-en').textContent = wordObj.explanation;
+            document.getElementById('quiz-ex-en').textContent = wordObj.exampleEn;
+            document.getElementById('quiz-ex-ja').textContent = wordObj.exampleJa;
+            document.getElementById('quiz-feedback').classList.remove('hidden');
+        }
+
+        function proceedAfterQuiz() {
+            advanceToNextCard();
+        }
+
+        /**
+         * ============================================================================
+         * 6. DASHBOARD & FORGETTING CURVE CANVAS VISUALIZATION
+         * ============================================================================
+         */
+        function updateDashboard() {
+            const now = getVirtualNow();
+            const total = appState.words.length;
+            const newCount = appState.words.filter(w => w.srs.reps === 0 && !w.srs.lastReview).length;
+            const masteredCount = appState.words.filter(w => w.srs.interval >= 7).length;
+            const learningCount = total - newCount - masteredCount;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-new').textContent = newCount;
+            document.getElementById('stat-learning').textContent = learningCount;
+            document.getElementById('stat-mastered').textContent = masteredCount;
+
+            // Calculate average retention across studied words
+            const studiedWords = appState.words.filter(w => w.srs.lastReview !== null);
+            let avgRetention = 0;
+            if (studiedWords.length > 0) {
+                const sum = studiedWords.reduce((acc, w) => acc + calculateRetention(w, now), 0);
+                avgRetention = Math.round(sum / studiedWords.length);
+            }
+
+            document.getElementById('avg-retention-text').textContent = `${avgRetention}% (${studiedWords.length}語学習済み)`;
+            document.getElementById('avg-retention-bar').style.width = `${avgRetention}%`;
+
+            drawForgettingCurveCanvas(avgRetention, studiedWords.length > 0);
+        }
+
+        function drawForgettingCurveCanvas(avgRetention, hasStudied) {
+            const canvas = document.getElementById('forgettingCurveCanvas');
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+            const isDark = document.documentElement.classList.contains('dark');
+
+            // Clear background
+            ctx.fillStyle = isDark ? '#1e293b' : '#f8fafc';
+            ctx.fillRect(0, 0, w, h);
+
+            const padLeft = 44;
+            const padRight = 24;
+            const padTop = 24;
+            const padBottom = 34;
+            const plotW = w - padLeft - padRight;
+            const plotH = h - padTop - padBottom;
+
+            // Grid lines & Y-axis labels (0% to 100%)
+            ctx.strokeStyle = isDark ? '#334155' : '#e2e8f0';
+            ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
+            ctx.font = '11px Inter, sans-serif';
+            ctx.textAlign = 'right';
+            ctx.lineWidth = 1;
+
+            [0, 25, 50, 75, 100].forEach(pct => {
+                const y = padTop + plotH - (pct / 100) * plotH;
+                ctx.beginPath();
+                ctx.moveTo(padLeft, y);
+                ctx.lineTo(padLeft + plotW, y);
+                ctx.stroke();
+                ctx.fillText(`${pct}%`, padLeft - 8, y + 4);
+            });
+
+            // X-axis labels (Days 0 to 14)
+            ctx.textAlign = 'center';
+            const maxDays = 14;
+            [0, 1, 3, 6, 10, 14].forEach(day => {
+                const x = padLeft + (day / maxDays) * plotW;
+                ctx.fillText(`${day}日後`, x, padTop + plotH + 20);
+            });
+
+            // 1. Draw Unreviewed Ebbinghaus Curve (Rapid decay: R = e^(-t / 1.2))
+            ctx.beginPath();
+            ctx.strokeStyle = '#fb7185'; // Rose-400
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            for (let i = 0; i <= 100; i++) {
+                const day = (i / 100) * maxDays;
+                const r = Math.exp(-day / 1.2);
+                const x = padLeft + (day / maxDays) * plotW;
+                const y = padTop + plotH - r * plotH;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // 2. Draw SRS Spaced Repetition Curve (Review boosts at Day 1, Day 3, Day 7)
+            ctx.beginPath();
+            ctx.strokeStyle = '#4f46e5'; // Brand-600
+            ctx.lineWidth = 3;
+            const reviewDays = [0, 1, 3, 7];
+            const stabilities = [1.5, 3.5, 8.0, 22.0];
+
+            for (let i = 0; i <= 200; i++) {
+                const day = (i / 200) * maxDays;
+                // Find active interval stage
+                let stage = 0;
+                for (let s = reviewDays.length - 1; s >= 0; s--) {
+                    if (day >= reviewDays[s]) {
+                        stage = s;
+                        break;
+                    }
+                }
+                const dt = day - reviewDays[stage];
+                const r = Math.exp(-dt / stabilities[stage]);
+                const x = padLeft + (day / maxDays) * plotW;
+                const y = padTop + plotH - r * plotH;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // Review Boost Dots
+            reviewDays.slice(1).forEach(d => {
+                const x = padLeft + (d / maxDays) * plotW;
+                const y = padTop; // Boosted back to 100%
+                ctx.beginPath();
+                ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#4f46e5';
+                ctx.fill();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            });
+
+            // Current User Average Retention Marker
+            if (hasStudied) {
+                const markerY = padTop + plotH - (avgRetention / 100) * plotH;
+                ctx.beginPath();
+                ctx.strokeStyle = '#10b981'; // Emerald-500
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([3, 3]);
+                ctx.moveTo(padLeft, markerY);
+                ctx.lineTo(padLeft + plotW, markerY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = '#10b981';
+                ctx.font = 'bold 11px Inter, sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(`現在の平均定着率: ${avgRetention}%`, padLeft + plotW - 6, markerY - 6);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. WORD MANAGEMENT (LIST, ADD, DELETE, RESET)
+         * ============================================================================
+         */
+        function renderWordList() {
+            const query = (document.getElementById('search-word-input').value || '').toLowerCase().trim();
+            const tbody = document.getElementById('word-table-body');
+            const now = getVirtualNow();
+
+            const filtered = appState.words.filter(w =>
+                w.word.toLowerCase().includes(query) ||
+                w.meaning.toLowerCase().includes(query)
+            );
+
+            document.getElementById('word-list-count').textContent = `${filtered.length}語`;
+            tbody.innerHTML = '';
+
+            filtered.forEach(w => {
+                const retention = calculateRetention(w, now);
+                let statusBadge = '';
+                let nextText = '';
+
+                if (!w.srs.lastReview && w.srs.reps === 0) {
+                    statusBadge = '<span class="px-2 py-0.5 text-xs rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 font-medium">新規</span>';
+                    nextText = '<span class="text-brand-600 dark:text-brand-400 font-semibold">学習可能</span>';
+                } else {
+                    const colorClass = retention >= 70 ? 'bg-emerald-500' : (retention >= 40 ? 'bg-amber-500' : 'bg-rose-500');
+                    statusBadge = `
+                        <div class="flex items-center gap-2">
+                            <div class="w-16 h-2 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden">
+                                <div class="h-full ${colorClass}" style="width: ${retention}%"></div>
+                            </div>
+                            <span class="text-xs font-semibold">${retention}%</span>
+                        </div>
+                    `;
+                    if (w.srs.nextReview <= now) {
+                        nextText = '<span class="text-rose-600 dark:text-rose-400 font-bold">復習時期 (Due)</span>';
+                    } else {
+                        const diffDays = Math.ceil((w.srs.nextReview - now) / DAY_MS);
+                        nextText = `<span class="text-slate-500 dark:text-slate-400">${diffDays}日後 (${formatDate(w.srs.nextReview)})</span>`;
+                    }
+                }
+
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 dark:hover:bg-slate-700/30 transition';
+                tr.innerHTML = `
+                    <td class="py-3 px-4">
+                        <div class="flex items-center gap-2">
+                            <button onclick="speakText('${w.word.replace(/'/g, "\\'")}')" class="text-slate-400 hover:text-brand-600 transition" title="発音を聞く">
+                                <i class="fa-solid fa-volume-high text-xs"></i>
+                            </button>
+                            <div>
+                                <div class="font-bold text-slate-900 dark:text-white">${w.word}</div>
+                                <div class="text-[11px] text-slate-400">${w.pos}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3 px-4 text-slate-700 dark:text-slate-200 font-medium">${w.meaning}</td>
+                    <td class="py-3 px-4 hidden md:table-cell">${statusBadge}</td>
+                    <td class="py-3 px-4 text-xs">${nextText}</td>
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="deleteWord('${w.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="単語を削除">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function handleAddWord(event) {
+            event.preventDefault();
+            const word = document.getElementById('input-word').value.trim();
+            const pos = document.getElementById('input-pos').value;
+            const phonetic = document.getElementById('input-phonetic').value.trim();
+            const meaning = document.getElementById('input-meaning').value.trim();
+            const explanation = document.getElementById('input-explanation').value.trim();
+            const exampleEn = document.getElementById('input-example-en').value.trim();
+            const exampleJa = document.getElementById('input-example-ja').value.trim();
+
+            if (!word || !meaning || !explanation || !exampleEn || !exampleJa) return;
+
+            const newWord = createSRSWord({
+                id: 'custom_' + Date.now(),
+                word,
+                pos,
+                phonetic,
+                meaning,
+                explanation,
+                exampleEn,
+                exampleJa
+            });
+
+            appState.words.unshift(newWord);
+            saveState();
+            document.getElementById('add-word-form').reset();
+
+            renderWordList();
+            buildStudyQueue(false);
+            showToast(`「${word}」を単語帳に追加しました！`, 'success');
+        }
+
+        function deleteWord(id) {
+            const target = appState.words.find(w => w.id === id);
+            if (!target) return;
+            appState.words = appState.words.filter(w => w.id !== id);
+            saveState();
+            renderWordList();
+            buildStudyQueue(false);
+            showToast(`「${target.word}」を削除しました。`, 'info');
+        }
+
+        function resetAllProgress() {
+            appState.words = INITIAL_VOCABULARY.map(createSRSWord);
+            appState.timeOffsetDays = 0;
+            saveState();
+            updateClockDisplay();
+            renderWordList();
+            buildStudyQueue(false);
+            updateDashboard();
+            showToast('学習履歴と単語データを初期状態にリセットしました。', 'info');
+        }
+
+        /**
+         * ============================================================================
+         * 8. TIME TRAVEL DEMO, NAVIGATION & UTILITIES
+         * ============================================================================
+         */
+        function advanceTime(days) {
+            appState.timeOffsetDays += days;
+            saveState();
+            updateClockDisplay();
+            buildStudyQueue(false);
+            updateDashboard();
+            renderWordList();
+            showToast(`時間を +${days}日 進めました（累計 +${appState.timeOffsetDays}日）。復習対象が更新されました！`, 'info');
+        }
+
+        function updateClockDisplay() {
+            const now = getVirtualNow();
+            document.getElementById('virtual-date-display').textContent = formatDate(now);
+            const badge = document.getElementById('time-offset-badge');
+            if (appState.timeOffsetDays > 0) {
+                badge.textContent = `+${appState.timeOffsetDays}日`;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function switchTab(tabName) {
+            ['study', 'dashboard', 'words'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = 'nav-tab px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap flex items-center gap-2';
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.className = 'nav-tab active px-4 py-2.5 text-sm font-medium border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 dark:border-brand-400 whitespace-nowrap flex items-center gap-2';
+
+            if (tabName === 'dashboard') {
+                updateDashboard();
+            } else if (tabName === 'words') {
+                renderWordList();
+            } else if (tabName === 'study') {
+                buildStudyQueue(false);
+            }
+        }
+
+        function applyTheme() {
+            const html = document.documentElement;
+            if (appState.darkMode) {
+                html.classList.add('dark');
+            } else {
+                html.classList.remove('dark');
+            }
+        }
+
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            appState.darkMode = !appState.darkMode;
+            applyTheme();
+            saveState();
+            if (!document.getElementById('view-dashboard').classList.contains('hidden')) {
+                updateDashboard();
+            }
+        });
+
+        /**
+         * Custom Non-blocking Toast Notification (Replaces alert())
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 dark:bg-slate-700 text-white'
+            };
+            toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto`;
+            toast.innerHTML = `<i class="fa-solid fa-circle-info"></i> <span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2800);
+        }
+
+        // Keyboard shortcuts for Flashcard mode
+        document.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+            if (!document.getElementById('view-study').classList.contains('hidden') && studyState.mode === 'flashcard') {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    flipCard();
+                } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+                    const rating = Number(e.code.replace('Digit', ''));
+                    rateCard(rating);
+                }
+            }
+        });
+
+        // Redraw responsive canvas on resize
+        window.addEventListener('resize', () => {
+            if (!document.getElementById('view-dashboard').classList.contains('hidden')) {
+                updateDashboard();
+            }
+        });
+
+        // App Entry Point
+        window.onload = function () {
+            loadState();
+            updateClockDisplay();
+            buildStudyQueue(false);
+        };
+    </script>
+</body>
+</html>
