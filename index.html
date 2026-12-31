@@ -86,7 +86,7 @@
                 <!-- Virtual Clock Display -->
                 <div class="flex items-center bg-slate-100 dark:bg-slate-700/70 px-3 py-1.5 rounded-lg text-xs border border-slate-200 dark:border-slate-600">
                     <i class="fa-regular fa-clock text-brand-600 dark:text-brand-400 mr-1.5"></i>
-                    <span id="virtual-date-display" class="font-medium">2026/12/08</span>
+                    <span id="virtual-date-display" class="font-medium">2026/12/31</span>
                     <span id="time-offset-badge" class="hidden ml-1.5 px-1.5 py-0.5 bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 rounded text-[10px] font-bold">+0日</span>
                 </div>
 
@@ -211,7 +211,7 @@
                                 </div>
 
                                 <div class="text-xs text-slate-400 dark:text-slate-500">
-                                    スペースキーでも反転できます
+                                    タップまたはスペースキーで反転
                                 </div>
                             </div>
 
@@ -390,10 +390,40 @@
 
         <!-- ==================== TAB 3: WORD MANAGEMENT ==================== -->
         <section id="view-words" class="hidden space-y-6">
-            <!-- Add New Word Form -->
+            <!-- Auto Add from Dictionary API Card -->
+            <div class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-2xl border-2 border-brand-500/20 dark:border-brand-400/20 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="font-bold text-base sm:text-lg flex items-center gap-2 text-slate-900 dark:text-white">
+                        <i class="fa-solid fa-book-atlas text-brand-600"></i> 辞書APIから自動で単語を追加
+                    </h3>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="exportWordsJson()" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+                            <i class="fa-solid fa-download mr-1"></i> バックアップ
+                        </button>
+                        <label class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer">
+                            <i class="fa-solid fa-upload mr-1"></i> 復元
+                            <input type="file" accept=".json" onchange="handleImportJson(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                    英単語を1行ずつ（またはカンマ区切りで）入力してボタンを押すと、Free Dictionary API から<strong>品詞・発音記号・英語解説・例文</strong>を自動取得して追加します。すでに登録済みの単語は自動でスキップします。
+                </p>
+                <div class="space-y-3">
+                    <textarea id="dict-words-input" rows="4" placeholder="consensus&#10;feasible&#10;allocate&#10;mitigate" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-sm font-mono outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span id="dict-status-text" class="text-xs text-slate-500 dark:text-slate-400">※ 日本語訳は登録後に一覧の「編集」ボタンから追記できます</span>
+                        <button type="button" id="dict-fetch-btn" onclick="fetchWordsFromDictionary()" class="px-5 py-2.5 bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl shadow-sm transition flex items-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-down"></i> 自動取得して追加
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Add New Word Form (Manual) -->
             <div class="bg-white dark:bg-slate-800 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
                 <h3 class="font-bold text-base sm:text-lg mb-4 flex items-center gap-2">
-                    <i class="fa-solid fa-plus-circle text-brand-600"></i> 新しい単語を追加
+                    <i class="fa-solid fa-plus-circle text-slate-500"></i> 手動で新しい単語を追加
                 </h3>
                 <form id="add-word-form" onsubmit="handleAddWord(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
@@ -432,7 +462,7 @@
                         <input type="text" id="input-example-ja" required placeholder="例: 私たちは新しい契約について交渉しています。" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
                     </div>
                     <div class="sm:col-span-2 flex justify-end">
-                        <button type="submit" class="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-sm transition">
+                        <button type="submit" class="px-6 py-2.5 bg-slate-800 hover:bg-slate-900 dark:bg-slate-600 dark:hover:bg-slate-500 text-white font-semibold text-sm rounded-xl shadow-sm transition">
                             単語リストに登録する
                         </button>
                     </div>
@@ -474,6 +504,51 @@
         </section>
 
     </main>
+
+    <!-- Edit Word Modal (for adding Japanese meaning after Dictionary API import) -->
+    <div id="edit-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xl w-full max-w-lg p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+                <h3 class="font-bold text-base text-slate-900 dark:text-white">単語を編集</h3>
+                <button onclick="closeEditModal()" class="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="edit-word-form" onsubmit="saveEditedWord(event)" class="space-y-3">
+                <input type="hidden" id="edit-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">英単語</label>
+                        <input type="text" id="edit-word" required class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">発音記号</label>
+                        <input type="text" id="edit-phonetic" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">日本語訳</label>
+                    <input type="text" id="edit-meaning" required placeholder="日本語訳を入力" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm focus:ring-2 focus:ring-brand-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">英語での解説</label>
+                    <textarea id="edit-explanation" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">英語例文</label>
+                    <input type="text" id="edit-example-en" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">例文の日本語訳</label>
+                    <input type="text" id="edit-example-ja" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-600">キャンセル</button>
+                    <button type="submit" class="px-5 py-2 text-xs font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">保存する</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <script>
         /**
@@ -743,32 +818,25 @@
         const DAY_MS = 24 * 60 * 60 * 1000;
 
         let appState = {
-            words: [],           // Array of word objects with SRS metadata
-            timeOffsetDays: 0,   // Simulated days forward for demo/testing
+            words: [],
+            timeOffsetDays: 0,
             darkMode: false
         };
 
-        // Current Study Session State
         let studyState = {
-            filter: 'due',       // 'due' | 'new' | 'all'
-            mode: 'flashcard',   // 'flashcard' | 'quiz'
-            queue: [],           // Filtered list of word IDs to study
+            filter: 'due',
+            mode: 'flashcard',
+            queue: [],
             currentIndex: 0,
             isFlipped: false,
             quizAnswered: false,
             quizSelectedCorrect: false
         };
 
-        /**
-         * Get current virtual timestamp (Real time + simulated offset)
-         */
         function getVirtualNow() {
             return Date.now() + (appState.timeOffsetDays * DAY_MS);
         }
 
-        /**
-         * Format timestamp into YYYY/MM/DD
-         */
         function formatDate(timestamp) {
             const d = new Date(timestamp);
             const y = d.getFullYear();
@@ -777,25 +845,19 @@
             return `${y}/${m}/${day}`;
         }
 
-        /**
-         * Initialize SRS fields for a word object
-         */
         function createSRSWord(baseWord) {
             return {
                 ...baseWord,
                 srs: {
-                    reps: 0,             // Number of consecutive successful reviews
-                    interval: 0,         // Current interval in days
-                    easeFactor: 2.5,     // SM-2 Ease Factor (default 2.5)
-                    nextReview: 0,       // Timestamp when next review is due (0 = new/immediate)
-                    lastReview: null     // Timestamp of last review
+                    reps: 0,
+                    interval: 0,
+                    easeFactor: 2.5,
+                    nextReview: 0,
+                    lastReview: null
                 }
             };
         }
 
-        /**
-         * Load state from localStorage or seed initial words
-         */
         function loadState() {
             try {
                 const saved = localStorage.getItem(STORAGE_KEY);
@@ -815,9 +877,6 @@
             applyTheme();
         }
 
-        /**
-         * Persist state to localStorage
-         */
         function saveState() {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
@@ -830,22 +889,15 @@
          * ============================================================================
          * 3. SPACED REPETITION ALGORITHM (SM-2 BASED FORGETTING CURVE)
          * ============================================================================
-         * Rating:
-         * 1 = Again (もう一度) -> Reset reps, interval = 0 (review again today)
-         * 2 = Hard (難しい)   -> Slight interval increase, decrease easeFactor
-         * 3 = Good (普通)     -> Standard SM-2 progression (1d -> 6d -> interval * EF)
-         * 4 = Easy (簡単)     -> Bonus interval multiplier, increase easeFactor
          */
         function calculateNextSRS(srs, rating, nowTimestamp) {
             let { reps, interval, easeFactor } = srs;
 
             if (rating === 1) {
-                // Again: Memory lapsed
                 reps = 0;
                 interval = 0;
                 easeFactor = Math.max(1.3, easeFactor - 0.2);
             } else {
-                // Successful recall (Hard, Good, Easy)
                 if (reps === 0) {
                     interval = rating === 4 ? 4 : 1;
                 } else if (reps === 1) {
@@ -861,15 +913,12 @@
                 }
                 reps += 1;
 
-                // Update Ease Factor (SM-2 formula adaptation)
                 if (rating === 2) easeFactor = Math.max(1.3, easeFactor - 0.15);
                 if (rating === 4) easeFactor = easeFactor + 0.15;
             }
 
-            // Calculate nextReview timestamp
-            // If interval === 0 ("Again"), set due 10 minutes from now (or keep due immediately in session)
-            const nextReview = interval === 0 
-                ? nowTimestamp 
+            const nextReview = interval === 0
+                ? nowTimestamp
                 : nowTimestamp + (interval * DAY_MS);
 
             return {
@@ -881,16 +930,11 @@
             };
         }
 
-        /**
-         * Calculate current memory retention percentage (0 - 100%) based on Ebbinghaus exponential decay:
-         * R = e^(-t / S) where t = elapsed days, S = memory stability (derived from interval)
-         */
         function calculateRetention(word, nowTimestamp) {
             const { srs } = word;
             if (!srs.lastReview || srs.reps === 0) return 0;
 
             const elapsedDays = Math.max(0, (nowTimestamp - srs.lastReview) / DAY_MS);
-            // Stability S scales with current interval (minimum 1 day stability after first review)
             const stability = Math.max(1.2, srs.interval * 1.4);
             const retention = Math.exp(-elapsedDays / stability) * 100;
             return Math.min(100, Math.max(5, Math.round(retention)));
@@ -909,9 +953,8 @@
             window.speechSynthesis.cancel();
             const utterance = new SpeechSynthesisUtterance(text);
             utterance.lang = 'en-US';
-            utterance.rate = 0.95; // Slightly slower for clear learning
+            utterance.rate = 0.95;
 
-            // Try to select a US English voice explicitly
             const voices = window.speechSynthesis.getVoices();
             const usVoice = voices.find(v => v.lang === 'en-US' && (v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Natural')))
                          || voices.find(v => v.lang === 'en-US');
@@ -921,7 +964,6 @@
             window.speechSynthesis.speak(utterance);
         }
 
-        // Preload voices on some browsers
         if ('speechSynthesis' in window) {
             window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
         }
@@ -933,7 +975,7 @@
 
         function speakCurrentExample() {
             const wordObj = getCurrentStudyWord();
-            if (wordObj) speakText(wordObj.exampleEn);
+            if (wordObj && wordObj.exampleEn) speakText(wordObj.exampleEn);
         }
 
         /**
@@ -947,15 +989,11 @@
             return appState.words.find(w => w.id === id) || null;
         }
 
-        /**
-         * Rebuild study queue based on selected filter and current virtual time
-         */
         function buildStudyQueue(preserveCurrent = false) {
             const now = getVirtualNow();
             const dueWords = appState.words.filter(w => w.srs.nextReview <= now);
             const newWords = appState.words.filter(w => w.srs.reps === 0 && w.srs.lastReview === null);
 
-            // Update filter counts
             document.getElementById('count-due').textContent = dueWords.length;
             document.getElementById('count-new').textContent = newWords.length;
             document.getElementById('count-all').textContent = appState.words.length;
@@ -963,7 +1001,6 @@
 
             let filtered = [];
             if (studyState.filter === 'due') {
-                // Prioritize due reviews first, then new words
                 filtered = [...dueWords].sort((a, b) => a.srs.nextReview - b.srs.nextReview);
             } else if (studyState.filter === 'new') {
                 filtered = newWords;
@@ -1023,7 +1060,6 @@
             completeState.classList.add('hidden');
             activeArea.classList.remove('hidden');
 
-            // Update queue progress & status badge
             const remaining = studyState.queue.length - studyState.currentIndex;
             document.getElementById('queue-progress-text').textContent = `学習キュー残り: ${remaining} 語 (${studyState.currentIndex + 1} / ${studyState.queue.length})`;
 
@@ -1054,20 +1090,17 @@
             const retention = calculateRetention(wordObj, getVirtualNow());
             document.getElementById('fc-retention-front').textContent = wordObj.srs.lastReview ? `記憶定着度: ${retention}%` : '初回学習';
 
-            // Front
             document.getElementById('fc-pos').textContent = wordObj.pos;
             document.getElementById('fc-word').textContent = wordObj.word;
             document.getElementById('fc-phonetic').textContent = wordObj.phonetic || '';
 
-            // Back
             document.getElementById('fc-back-word').textContent = wordObj.word;
             document.getElementById('fc-back-phonetic').textContent = wordObj.phonetic || '';
-            document.getElementById('fc-meaning').textContent = wordObj.meaning;
-            document.getElementById('fc-explanation').textContent = wordObj.explanation;
-            document.getElementById('fc-example-en').textContent = wordObj.exampleEn;
-            document.getElementById('fc-example-ja').textContent = wordObj.exampleJa;
+            document.getElementById('fc-meaning').textContent = wordObj.meaning || '（日本語訳未設定）';
+            document.getElementById('fc-explanation').textContent = wordObj.explanation || 'No explanation provided.';
+            document.getElementById('fc-example-en').textContent = wordObj.exampleEn || '';
+            document.getElementById('fc-example-ja').textContent = wordObj.exampleJa || '';
 
-            // Preview next intervals on the 4 buttons
             const now = getVirtualNow();
             [1, 2, 3, 4].forEach(rating => {
                 const sim = calculateNextSRS(wordObj.srs, rating, now);
@@ -1086,9 +1119,6 @@
             }
         }
 
-        /**
-         * Rate card in Flashcard mode and update SRS schedule
-         */
         function rateCard(rating) {
             const wordObj = getCurrentStudyWord();
             if (!wordObj) return;
@@ -1098,7 +1128,6 @@
             saveState();
 
             if (rating === 1) {
-                // "Again": Re-queue at the end of current session so user practices it again today
                 studyState.queue.push(wordObj.id);
                 showToast(`「${wordObj.word}」をセッションの最後に再出題します。`, 'info');
             } else {
@@ -1111,10 +1140,8 @@
         function advanceToNextCard() {
             studyState.currentIndex += 1;
             if (studyState.currentIndex >= studyState.queue.length) {
-                // Refresh queue to check if anything remains
                 buildStudyQueue(false);
             } else {
-                // Update badge counts without resetting current index
                 const now = getVirtualNow();
                 const dueCount = appState.words.filter(w => w.srs.nextReview <= now).length;
                 const newCount = appState.words.filter(w => w.srs.reps === 0 && !w.srs.lastReview).length;
@@ -1125,18 +1152,14 @@
             }
         }
 
-        /**
-         * Render 4-Choice Quiz Mode
-         */
         function renderQuiz(wordObj) {
             studyState.quizAnswered = false;
             document.getElementById('quiz-feedback').classList.add('hidden');
             document.getElementById('quiz-pos').textContent = wordObj.pos;
             document.getElementById('quiz-word').textContent = wordObj.word;
             document.getElementById('quiz-phonetic').textContent = wordObj.phonetic || '';
-            document.getElementById('quiz-hint-en').textContent = `"${wordObj.explanation}"`;
+            document.getElementById('quiz-hint-en').textContent = wordObj.explanation ? `"${wordObj.explanation}"` : '';
 
-            // Generate 3 distractors from other words
             const others = appState.words.filter(w => w.id !== wordObj.id);
             const shuffledOthers = others.sort(() => 0.5 - Math.random()).slice(0, 3);
             const choices = [wordObj, ...shuffledOthers].sort(() => 0.5 - Math.random());
@@ -1148,7 +1171,7 @@
                 const btn = document.createElement('button');
                 btn.className = 'quiz-option-btn w-full text-left p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-700/40 hover:bg-brand-50 dark:hover:bg-slate-700 transition font-medium text-sm flex items-center justify-between';
                 btn.innerHTML = `
-                    <span><span class="inline-block w-6 text-slate-400 font-bold">${idx + 1}.</span> ${choice.meaning}</span>
+                    <span><span class="inline-block w-6 text-slate-400 font-bold">${idx + 1}.</span> ${choice.meaning || '（未設定）'}</span>
                     <i class="fa-solid fa-circle-check opacity-0 text-lg"></i>
                 `;
                 btn.onclick = () => handleQuizAnswer(choice.id === wordObj.id, btn, wordObj);
@@ -1164,7 +1187,7 @@
             const allBtns = document.querySelectorAll('.quiz-option-btn');
             allBtns.forEach(btn => {
                 btn.disabled = true;
-                if (btn.textContent.includes(wordObj.meaning)) {
+                if (wordObj.meaning && btn.textContent.includes(wordObj.meaning)) {
                     btn.classList.remove('bg-slate-50/70', 'dark:bg-slate-700/40', 'border-slate-200');
                     btn.classList.add('bg-emerald-50', 'dark:bg-emerald-950/60', 'border-emerald-500', 'text-emerald-800', 'dark:text-emerald-200');
                     btn.querySelector('i').classList.remove('opacity-0');
@@ -1175,13 +1198,11 @@
             const now = getVirtualNow();
 
             if (isCorrect) {
-                // Update SRS as "Good (3)"
                 wordObj.srs = calculateNextSRS(wordObj.srs, 3, now);
                 banner.className = 'p-3 rounded-xl text-sm font-bold flex items-center gap-2 bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200';
                 banner.innerHTML = `<i class="fa-solid fa-circle-check text-lg"></i> 正解！次回は ${wordObj.srs.interval}日後に復習します。`;
             } else {
                 clickedBtn.classList.add('bg-rose-50', 'dark:bg-rose-950/60', 'border-rose-500', 'text-rose-800', 'dark:text-rose-200');
-                // Update SRS as "Again (1)"
                 wordObj.srs = calculateNextSRS(wordObj.srs, 1, now);
                 studyState.queue.push(wordObj.id);
                 banner.className = 'p-3 rounded-xl text-sm font-bold flex items-center gap-2 bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200';
@@ -1190,9 +1211,9 @@
 
             saveState();
 
-            document.getElementById('quiz-exp-en').textContent = wordObj.explanation;
-            document.getElementById('quiz-ex-en').textContent = wordObj.exampleEn;
-            document.getElementById('quiz-ex-ja').textContent = wordObj.exampleJa;
+            document.getElementById('quiz-exp-en').textContent = wordObj.explanation || '';
+            document.getElementById('quiz-ex-en').textContent = wordObj.exampleEn || '';
+            document.getElementById('quiz-ex-ja').textContent = wordObj.exampleJa || '';
             document.getElementById('quiz-feedback').classList.remove('hidden');
         }
 
@@ -1217,7 +1238,6 @@
             document.getElementById('stat-learning').textContent = learningCount;
             document.getElementById('stat-mastered').textContent = masteredCount;
 
-            // Calculate average retention across studied words
             const studiedWords = appState.words.filter(w => w.srs.lastReview !== null);
             let avgRetention = 0;
             if (studiedWords.length > 0) {
@@ -1246,7 +1266,6 @@
             const h = rect.height;
             const isDark = document.documentElement.classList.contains('dark');
 
-            // Clear background
             ctx.fillStyle = isDark ? '#1e293b' : '#f8fafc';
             ctx.fillRect(0, 0, w, h);
 
@@ -1257,7 +1276,6 @@
             const plotW = w - padLeft - padRight;
             const plotH = h - padTop - padBottom;
 
-            // Grid lines & Y-axis labels (0% to 100%)
             ctx.strokeStyle = isDark ? '#334155' : '#e2e8f0';
             ctx.fillStyle = isDark ? '#94a3b8' : '#64748b';
             ctx.font = '11px Inter, sans-serif';
@@ -1273,7 +1291,6 @@
                 ctx.fillText(`${pct}%`, padLeft - 8, y + 4);
             });
 
-            // X-axis labels (Days 0 to 14)
             ctx.textAlign = 'center';
             const maxDays = 14;
             [0, 1, 3, 6, 10, 14].forEach(day => {
@@ -1281,9 +1298,8 @@
                 ctx.fillText(`${day}日後`, x, padTop + plotH + 20);
             });
 
-            // 1. Draw Unreviewed Ebbinghaus Curve (Rapid decay: R = e^(-t / 1.2))
             ctx.beginPath();
-            ctx.strokeStyle = '#fb7185'; // Rose-400
+            ctx.strokeStyle = '#fb7185';
             ctx.lineWidth = 2;
             ctx.setLineDash([5, 5]);
             for (let i = 0; i <= 100; i++) {
@@ -1297,16 +1313,14 @@
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // 2. Draw SRS Spaced Repetition Curve (Review boosts at Day 1, Day 3, Day 7)
             ctx.beginPath();
-            ctx.strokeStyle = '#4f46e5'; // Brand-600
+            ctx.strokeStyle = '#4f46e5';
             ctx.lineWidth = 3;
             const reviewDays = [0, 1, 3, 7];
             const stabilities = [1.5, 3.5, 8.0, 22.0];
 
             for (let i = 0; i <= 200; i++) {
                 const day = (i / 200) * maxDays;
-                // Find active interval stage
                 let stage = 0;
                 for (let s = reviewDays.length - 1; s >= 0; s--) {
                     if (day >= reviewDays[s]) {
@@ -1323,10 +1337,9 @@
             }
             ctx.stroke();
 
-            // Review Boost Dots
             reviewDays.slice(1).forEach(d => {
                 const x = padLeft + (d / maxDays) * plotW;
-                const y = padTop; // Boosted back to 100%
+                const y = padTop;
                 ctx.beginPath();
                 ctx.arc(x, y, 4.5, 0, Math.PI * 2);
                 ctx.fillStyle = '#4f46e5';
@@ -1336,11 +1349,10 @@
                 ctx.stroke();
             });
 
-            // Current User Average Retention Marker
             if (hasStudied) {
                 const markerY = padTop + plotH - (avgRetention / 100) * plotH;
                 ctx.beginPath();
-                ctx.strokeStyle = '#10b981'; // Emerald-500
+                ctx.strokeStyle = '#10b981';
                 ctx.lineWidth = 1.5;
                 ctx.setLineDash([3, 3]);
                 ctx.moveTo(padLeft, markerY);
@@ -1357,7 +1369,7 @@
 
         /**
          * ============================================================================
-         * 7. WORD MANAGEMENT (LIST, ADD, DELETE, RESET)
+         * 7. WORD MANAGEMENT (LIST, DICTIONARY API AUTO-ADD, EDIT, DELETE, BACKUP)
          * ============================================================================
          */
         function renderWordList() {
@@ -1367,7 +1379,7 @@
 
             const filtered = appState.words.filter(w =>
                 w.word.toLowerCase().includes(query) ||
-                w.meaning.toLowerCase().includes(query)
+                (w.meaning || '').toLowerCase().includes(query)
             );
 
             document.getElementById('word-list-count').textContent = `${filtered.length}語`;
@@ -1413,10 +1425,13 @@
                             </div>
                         </div>
                     </td>
-                    <td class="py-3 px-4 text-slate-700 dark:text-slate-200 font-medium">${w.meaning}</td>
+                    <td class="py-3 px-4 text-slate-700 dark:text-slate-200 font-medium">${w.meaning || '<span class="text-amber-500 text-xs">（未入力）</span>'}</td>
                     <td class="py-3 px-4 hidden md:table-cell">${statusBadge}</td>
                     <td class="py-3 px-4 text-xs">${nextText}</td>
-                    <td class="py-3 px-4 text-right">
+                    <td class="py-3 px-4 text-right whitespace-nowrap">
+                        <button onclick="openEditModal('${w.id}')" class="p-1.5 text-slate-400 hover:text-brand-600 rounded-lg transition mr-1" title="単語を編集">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
                         <button onclick="deleteWord('${w.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition" title="単語を削除">
                             <i class="fa-solid fa-trash-can"></i>
                         </button>
@@ -1424,6 +1439,152 @@
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        async function fetchWordsFromDictionary() {
+            const inputEl = document.getElementById('dict-words-input');
+            const btn = document.getElementById('dict-fetch-btn');
+            const statusEl = document.getElementById('dict-status-text');
+
+            const raw = (inputEl.value || '').trim();
+            if (!raw) {
+                showToast('英単語を入力してください。', 'error');
+                return;
+            }
+
+            const words = [...new Set(
+                raw.split(/[\r\n,、\s]+/).map(s => s.trim()).filter(Boolean)
+            )];
+
+            const existing = new Set(appState.words.map(w => w.word.trim().toLowerCase()));
+            const targets = words.filter(w => !existing.has(w.toLowerCase()));
+            const skipped = words.length - targets.length;
+
+            if (targets.length === 0) {
+                showToast(`すべて登録済みのためスキップしました（${skipped}語）。`, 'info');
+                return;
+            }
+
+            btn.disabled = true;
+            let added = 0;
+            let failed = 0;
+
+            for (let i = 0; i < targets.length; i++) {
+                const word = targets[i];
+                statusEl.textContent = `取得中 (${i + 1} / ${targets.length}): ${word} ...`;
+                try {
+                    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
+                    if (!res.ok) throw new Error('Not found');
+                    const json = await res.json();
+                    const entry = json[0] || {};
+                    const phonetic = entry.phonetic || (entry.phonetics || []).find(p => p.text)?.text || '';
+                    const meaningObj = (entry.meanings || [])[0] || {};
+                    const defObj = (meaningObj.definitions || [])[0] || {};
+                    const exampleObj = (meaningObj.definitions || []).find(d => d.example) || defObj;
+
+                    appState.words.unshift(createSRSWord({
+                        id: `dict_${Date.now()}_${i}`,
+                        word: entry.word || word,
+                        pos: meaningObj.partOfSpeech || 'verb',
+                        phonetic,
+                        meaning: '（日本語訳を編集で入力）',
+                        explanation: defObj.definition || '',
+                        exampleEn: exampleObj.example || '',
+                        exampleJa: ''
+                    }));
+                    added++;
+                } catch (e) {
+                    failed++;
+                }
+            }
+
+            saveState();
+            renderWordList();
+            buildStudyQueue(false);
+            updateDashboard();
+
+            btn.disabled = false;
+            statusEl.textContent = `完了: ${added}語追加 / ${skipped}語重複スキップ` + (failed ? ` / ${failed}語取得失敗` : '');
+            if (added > 0) inputEl.value = '';
+            showToast(`${added}語を辞書APIから追加しました！`, added > 0 ? 'success' : 'error');
+        }
+
+        function exportWordsJson() {
+            const blob = new Blob([JSON.stringify(appState.words, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `srs_vocab_backup_${formatDate(getVirtualNow()).replace(/\//g, '')}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('バックアップJSONを保存しました。', 'success');
+        }
+
+        function handleImportJson(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const data = JSON.parse(String(reader.result || '[]'));
+                    if (!Array.isArray(data)) throw new Error();
+                    const existing = new Set(appState.words.map(w => w.word.trim().toLowerCase()));
+                    let added = 0;
+                    for (const item of data) {
+                        if (!item || !item.word) continue;
+                        if (existing.has(item.word.trim().toLowerCase())) continue;
+                        existing.add(item.word.trim().toLowerCase());
+                        appState.words.push(item.srs ? item : createSRSWord(item));
+                        added++;
+                    }
+                    saveState();
+                    renderWordList();
+                    buildStudyQueue(false);
+                    updateDashboard();
+                    showToast(`JSONから${added}語を復元・追加しました。`, 'success');
+                } catch {
+                    showToast('JSONファイルの形式が正しくありません。', 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function openEditModal(id) {
+            const target = appState.words.find(w => w.id === id);
+            if (!target) return;
+            document.getElementById('edit-id').value = target.id;
+            document.getElementById('edit-word').value = target.word;
+            document.getElementById('edit-phonetic').value = target.phonetic || '';
+            document.getElementById('edit-meaning').value = target.meaning === '（日本語訳を編集で入力）' ? '' : (target.meaning || '');
+            document.getElementById('edit-explanation').value = target.explanation || '';
+            document.getElementById('edit-example-en').value = target.exampleEn || '';
+            document.getElementById('edit-example-ja').value = target.exampleJa || '';
+            document.getElementById('edit-modal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
+
+        function saveEditedWord(event) {
+            event.preventDefault();
+            const id = document.getElementById('edit-id').value;
+            const target = appState.words.find(w => w.id === id);
+            if (!target) return;
+
+            target.word = document.getElementById('edit-word').value.trim();
+            target.phonetic = document.getElementById('edit-phonetic').value.trim();
+            target.meaning = document.getElementById('edit-meaning').value.trim();
+            target.explanation = document.getElementById('edit-explanation').value.trim();
+            target.exampleEn = document.getElementById('edit-example-en').value.trim();
+            target.exampleJa = document.getElementById('edit-example-ja').value.trim();
+
+            saveState();
+            renderWordList();
+            buildStudyQueue(false);
+            closeEditModal();
+            showToast(`「${target.word}」を更新しました。`, 'success');
         }
 
         function handleAddWord(event) {
@@ -1544,9 +1705,6 @@
             }
         });
 
-        /**
-         * Custom Non-blocking Toast Notification (Replaces alert())
-         */
         function showToast(message, type = 'info') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -1569,7 +1727,6 @@
             }, 2800);
         }
 
-        // Keyboard shortcuts for Flashcard mode
         document.addEventListener('keydown', (e) => {
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
             if (!document.getElementById('view-study').classList.contains('hidden') && studyState.mode === 'flashcard') {
@@ -1583,14 +1740,12 @@
             }
         });
 
-        // Redraw responsive canvas on resize
         window.addEventListener('resize', () => {
             if (!document.getElementById('view-dashboard').classList.contains('hidden')) {
                 updateDashboard();
             }
         });
 
-        // App Entry Point
         window.onload = function () {
             loadState();
             updateClockDisplay();
